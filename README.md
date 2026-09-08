@@ -1,6 +1,6 @@
 # Symptom Tracker App
 
-A flexible React Native mobile application for tracking health symptoms. Users can create custom symptom trackers (e.g., eczema, headaches, migraines) and log entries with photos, severity ratings (1-10), and text notes.
+A flexible React Native mobile application for tracking health symptoms. Users can create custom symptom trackers (e.g., eczema, migraines) and log entries with photos, severity ratings (1-10), and text notes.
 
 ## Features
 
