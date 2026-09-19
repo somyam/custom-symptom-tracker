@@ -1,199 +1,175 @@
-# Symptom Tracker App
+# DayWheel
 
-A flexible React Native mobile application for tracking health symptoms. Users can create custom symptom trackers (e.g., eczema, headaches, migraines) and log entries with photos, severity ratings (1-10), and text notes.
+A mobile app that turns a plain-language description of your day into a to-do list, then sorts every task into the seven areas of the **Wheel of Life**: Family, Social, Career, Intellectual, Physical, Spiritual and Financial.
 
-## Features
+> **Status:** early prototype, iOS first. Not yet ready for release (see [Before shipping](#before-shipping-to-the-app-store)).
 
-- **Custom Symptom Creation**: Create any symptom tracker you want (eczema, headaches, back pain, etc.)
-- **Photo Tracking**: Capture photos with camera or upload from gallery
-- **Severity Rating**: Rate symptoms on a 1-10 scale
-- **Text Notes**: Add detailed notes about triggers, medications, observations
-- **Timeline View**: See all your symptom entries in chronological order
-- **Local Storage**: All data stored securely on your device using AsyncStorage
+## How it works
 
-## Screenshots
+1. You type what you need to do, however it comes out: *"call mom, pay rent by friday, gym in the morning, read for 30 minutes."*
+2. The app sends the text to the DayWheel server.
+3. The server asks Claude to split it into discrete tasks and assign each one to a life area, with a priority and, when you gave one, a time of day and estimate.
+4. The app shows the tasks grouped by area, with a checkbox on each and a done count per group.
+5. Tasks are saved on the device, one list per day. There are no accounts and nothing is synced.
 
-### Home Screen
-List all your custom symptom trackers and quickly access the timeline.
+The server exists so the Anthropic API key never ships inside the app.
 
-### Log Entry Screen
-- Take or upload photos
-- Rate severity/frequency (1-10)
-- Add detailed text notes
+## Repository layout
 
-### Timeline Screen
-View all entries across all symptoms in chronological order with photos, ratings, and notes.
+```
+mobile/   React Native app (TypeScript)
+  App.tsx           the single "Today" screen
+  src/api.ts        calls the server
+  src/storage.ts    per-day task storage (AsyncStorage)
+  src/types.ts      shared types, area labels and colors
+server/   Node API (TypeScript, Hono)
+  src/schema.ts     zod schemas for tasks and requests
+  src/parseTasks.ts the Claude call and system prompt
+  src/app.ts        HTTP routes
+  src/index.ts      starts the server
+```
 
-## Tech Stack
-
-- **React Native 0.83.1**
-- **TypeScript**
-- **React Navigation** - Navigation between screens
-- **AsyncStorage** - Local data persistence
-- **react-native-image-picker** - Camera and photo library access
+The task types are defined twice: `server/src/schema.ts` (zod) and `mobile/src/types.ts` (plain TypeScript). Keep them in sync when you change either.
 
 ## Prerequisites
 
-Before running this app, make sure you have the following installed:
+- macOS with **Xcode** (iOS builds are macOS only) and an iOS Simulator runtime
+- **Node.js 20 or later**
+- **CocoaPods** and, optionally, Watchman: `brew install cocoapods watchman`
+- An **Anthropic API key**
 
-- Node.js (v18 or higher)
-- npm or yarn
-- Xcode (for iOS development) - macOS only
-- CocoaPods (for iOS dependencies) - macOS only
-- Android Studio (for Android development)
-- Java Development Kit (JDK)
-
-## Installation
-
-1. **Navigate to the project directory**:
-   ```bash
-   cd SymptomTracker
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Install iOS dependencies** (macOS only):
-   ```bash
-   cd ios
-   bundle install
-   bundle exec pod install
-   cd ..
-   ```
-
-## Running the App
-
-### iOS (macOS only)
+## Setup
 
 ```bash
+# server
+cd server
+npm install
+cp .env.example .env        # then set ANTHROPIC_API_KEY in .env
+
+# mobile
+cd ../mobile
+npm install
+cd ios && pod install       # a few minutes the first time
+```
+
+## Running
+
+Use two terminals.
+
+```bash
+# Terminal 1: server, listens on http://localhost:8787
+cd server
+npm run dev
+```
+
+```bash
+# Terminal 2: app, starts Metro and opens the iOS Simulator
+cd mobile
 npm run ios
 ```
 
-Or open the project in Xcode:
+The first native build takes several minutes. After that, edits to the TypeScript reload in about a second. You only rebuild after adding a native library or changing files under `mobile/ios/`.
+
+Check the server on its own:
+
 ```bash
-open ios/SymptomTracker.xcworkspace
-```
-Then click the Run button in Xcode.
-
-### Android
-
-1. Start an Android emulator or connect a physical device
-2. Run:
-   ```bash
-   npm run android
-   ```
-
-## Usage Guide
-
-### 1. Create a Symptom Tracker
-- Open the app
-- Tap "Add New Symptom"
-- Enter a name (e.g., "Eczema", "Headache", "Back Pain")
-- Tap "Create Symptom"
-
-### 2. Log a Symptom Entry
-- From the home screen, tap on a symptom card
-- **Add Photo** (optional): Tap "Add Photo" to take a picture or choose from gallery
-- **Rate Severity** (optional): Tap a number from 1-10 to rate the symptom
-- **Add Notes** (optional): Write any observations, triggers, medications taken, etc.
-- Tap "Save Entry"
-
-### 3. View Timeline
-- From the home screen, tap "View Timeline"
-- See all your entries across all symptoms
-- Each entry shows:
-  - Symptom name
-  - Date and time
-  - Photo (if added)
-  - Rating with visual bar
-  - Notes
-
-### 4. Delete Items
-- **Delete Entry**: In the timeline, tap "Delete" on any entry
-- **Delete Symptom**: On the home screen, tap "Delete" on a symptom card
-
-## Project Structure
-
-```
-SymptomTracker/
-├── src/
-│   ├── screens/
-│   │   ├── HomeScreen.tsx           # Main screen listing symptoms
-│   │   ├── CreateSymptomScreen.tsx  # Create new symptom tracker
-│   │   ├── LogEntryScreen.tsx       # Log a symptom entry
-│   │   └── TimelineScreen.tsx       # View all entries
-│   ├── services/
-│   │   └── storage.ts               # AsyncStorage service layer
-│   └── types/
-│       └── index.ts                 # TypeScript type definitions
-├── App.tsx                          # Main app with navigation
-└── package.json
+curl localhost:8787/health
+curl -X POST localhost:8787/v1/tasks/parse \
+  -H 'content-type: application/json' \
+  -d '{"text":"call mom and pay rent"}'
 ```
 
-## Permissions
+### Server address
 
-### iOS
-The app requests the following permissions (configured in `ios/SymptomTracker/Info.plist`):
-- Camera access
-- Photo library access
-- Photo library add access
+The app reaches the server at the address set in [mobile/src/api.ts](mobile/src/api.ts):
 
-### Android
-The app requests the following permissions (configured in `android/app/src/main/AndroidManifest.xml`):
-- Camera
-- Read external storage
-- Write external storage
-- Read media images
+| Where the app runs | Address |
+|---|---|
+| iOS Simulator | `http://localhost:8787` (default) |
+| Android emulator | `http://10.0.2.2:8787` (default) |
+| Physical iPhone | your Mac's LAN IP, e.g. `http://192.168.1.20:8787` (edit the file) |
+| Release build | the deployed server URL (edit the file) |
 
-## Data Storage
+Android has not been tried yet.
 
-All data is stored locally on your device using AsyncStorage:
-- **Symptoms**: List of all symptom trackers you've created
-- **Entries**: All logged symptom entries with photos, ratings, and notes
+## Server API
 
-Note: Data is not synced to the cloud and will be lost if you uninstall the app.
+### `GET /health`
 
-## Future Enhancements
+Returns `{ "ok": true }`.
 
-Potential features to add:
-- Export data to CSV/PDF
-- Charts and graphs for tracking trends over time
-- Reminders to log symptoms
-- Tags/categories for entries
-- Search and filter functionality
-- Cloud backup/sync
-- Multiple user profiles
-- Date/time fields
-- Duration tracking
-- Yes/No checkboxes
-- Multiple choice options
+### `POST /v1/tasks/parse`
 
-## Troubleshooting
+Request:
 
-### iOS Build Issues
-- Make sure CocoaPods is installed: `sudo gem install cocoapods`
-- Clean build: `cd ios && pod deintegrate && pod install && cd ..`
-- Clean Xcode cache: Product > Clean Build Folder in Xcode
+```json
+{ "text": "call mom and pay rent by friday" }
+```
 
-### Android Build Issues
-- Make sure Android SDK is properly installed
-- Check that `ANDROID_HOME` environment variable is set
-- Clean gradle: `cd android && ./gradlew clean && cd ..`
+`text` must be 1 to 2000 characters. Response:
 
-### Image Picker Not Working
-- Make sure permissions are granted in device settings
-- On iOS, check Info.plist has the required permission keys
-- On Android, check AndroidManifest.xml has the required permissions
+```json
+{
+  "tasks": [
+    {
+      "title": "Call mom",
+      "area": "family",
+      "priority": "medium",
+      "timeOfDay": null,
+      "estimateMinutes": null
+    },
+    {
+      "title": "Pay rent",
+      "area": "financial",
+      "priority": "high",
+      "timeOfDay": null,
+      "estimateMinutes": null
+    }
+  ]
+}
+```
 
-## License
+| Field | Values |
+|---|---|
+| `area` | `family`, `social`, `career`, `intellectual`, `physical`, `spiritual`, `financial` |
+| `priority` | `high`, `medium`, `low` |
+| `timeOfDay` | `morning`, `afternoon`, `evening`, or `null` |
+| `estimateMinutes` | a number, or `null` |
 
-This project is open source and available under the MIT License.
+Errors are returned as `{ "error": "..." }`:
 
-## Support
+| Status | Meaning |
+|---|---|
+| 400 | Body is not valid JSON, or `text` is missing, empty or too long |
+| 422 | The model declined to process the request |
+| 502 | The Anthropic API returned an error |
+| 503 | Rate limited by the Anthropic API |
+| 500 | Anything else; check the server log |
 
-For issues or questions, please check the React Native documentation:
-- [React Native Docs](https://reactnative.dev/docs/getting-started)
-- [React Navigation Docs](https://reactnavigation.org/docs/getting-started)
-- [react-native-image-picker](https://github.com/react-native-image-picker/react-native-image-picker)
+### How the parsing works
+
+[server/src/parseTasks.ts](server/src/parseTasks.ts) calls `claude-opus-5` through the official Anthropic SDK, at low effort, with structured output so the response always matches the schema. Refused requests fall back to another model server-side. The system prompt defines each wheel area and the rules for splitting and ordering tasks. Tune the prompt there if tasks land in the wrong area.
+
+## Development
+
+```bash
+cd mobile && npm test          # jest
+cd mobile && npx tsc --noEmit  # typecheck
+cd mobile && npm run lint
+cd server && npm run typecheck
+```
+
+## Limitations
+
+- No wheel graphic yet; areas are shown as grouped lists.
+- Tasks can't be edited or deleted.
+- The server doesn't know today's date, so words like "tomorrow" aren't handled.
+- Data lives only on the device and is lost if the app is deleted.
+- Not tested end to end on Android.
+
+## Before shipping to the App Store
+
+- **Protect the server.** Today anyone who finds its URL can spend your API credits. Add rate limiting and an app-attestation or auth check, and host it at a real URL.
+- **Confirm the app identity.** The bundle identifier is `com.somya.daywheel` (also the Android package name) and the working name is DayWheel. Settle both before registering the app with Apple; the bundle ID can't be changed afterwards.
+- **Privacy.** Provide a privacy policy, and disclose that what users type is sent to a third-party AI service. Check Apple's current App Review Guidelines for the exact requirements.
+- **Housekeeping.** Add an app icon (the icon set in `mobile/ios/DayWheel/Images.xcassets` is empty), configure signing in Xcode, and remove the empty `NSLocationWhenInUseUsageDescription` from `mobile/ios/DayWheel/Info.plist`, since the app doesn't use location.
