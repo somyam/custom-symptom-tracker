@@ -12,8 +12,6 @@ A mobile app that turns a plain-language description of your day into a to-do li
 4. The app shows the tasks grouped by area, with a checkbox on each and a done count per group.
 5. Tasks are saved on the device, one list per day. There are no accounts and nothing is synced.
 
-The server exists so the Anthropic API key never ships inside the app.
-
 ## Repository layout
 
 ```
